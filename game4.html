@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Arcade - Free Web Games</title>
+    <style>
+        body {
+            background-color: #0d1117;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background-color: #161b22;
+            padding: 20px;
+            border-bottom: 2px solid #30363d;
+        }
+        h1 {
+            color: #58a6ff;
+            margin: 0;
+            letter-spacing: 2px;
+        }
+        nav {
+            margin-top: 15px;
+        }
+        button {
+            background-color: #238636;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #2ea043;
+        }
+        main {
+            padding: 20px;
+        }
+        #score-board {
+            font-size: 20px;
+            font-weight: bold;
+            color: #f0883e;
+            margin: 10px 0;
+        }
+        canvas {
+            background-color: #000000;
+            border: 3px solid #58a6ff;
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(88, 166, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🕹️ NEON ARCADE</h1>
+        <p>Select a game below to start playing!</p>
+        <nav>
+            <button onclick="loadGame('snake')">🐍 Neon Snake</button>
+            <button onclick="loadGame('dodge')">🚀 Space Dodge</button>
+        </nav>
+    </header>
+
+    <main>
+        <div id="game-info">
+            <h2 id="game-title">Select a Game Above</h2>
+            <p id="game-instructions">Use your keyboard arrow keys to play.</p>
+            <div id="score-board">Score: <span id="score">0</span></div>
+        </div>
+
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        
+        <br>
+        <button id="restart-btn" onclick="restartCurrentGame()" style="display:none;">Play Again</button>
+    </main>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+        const titleElement = document.getElementById("game-title");
+        const instructionsElement = document.getElementById("game-instructions");
+        const restartBtn = document.getElementById("restart-btn");
+
+        let gameLoop;
+        let currentGame = null;
+        let score = 0;
+
+        function loadGame(gameName) {
+            clearInterval(gameLoop);
+            currentGame = gameName;
+            score = 0;
+            scoreElement.innerText = score;
+            restartBtn.style.display = "none";
+
+            if (gameName === 'snake') {
+                startSnake();
+            } else if (gameName === 'dodge') {
+                startDodge();
+            }
+        }
+
+        function restartCurrentGame() {
+            if (currentGame) {
+                loadGame(currentGame);
+            }
+        }
+
+        function gameOver() {
+            clearInterval(gameLoop);
+            ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#ff7b72";
+            ctx.font = "30px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
+            restartBtn.style.display = "inline-block";
+        }
+
+        // --- GAME 1: NEON SNAKE ---
+        function startSnake() {
+            titleElement.innerText = "🐍 Neon Snake";
+            instructionsElement.innerText = "Use Arrow Keys to eat the red apples. Don't hit walls or yourself!";
+            
+            const box = 20;
+            let snake = [{ x: 9 * box, y: 10 * box }];
+            let food = {
+                x: Math.floor(Math.random() * 19 + 1) * box,
+                y: Math.floor(Math.random() * 19 + 1) * box
+            };
+            let d = "RIGHT";
+
+            document.onkeydown = function(event) {
+                if ([37, 38, 39, 40].includes(event.keyCode)) event.preventDefault();
+                if (event.keyCode == 37 && d != "RIGHT") d = "LEFT";
+                else if (event.keyCode == 38 && d != "DOWN") d = "UP";
+                else if (event.keyCode == 39 && d != "LEFT") d = "RIGHT";
+                else if (event.keyCode == 40 && d != "UP") d = "DOWN";
+            };
+
+            gameLoop = setInterval(() => {
+                ctx.fillStyle = "#000000";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                for (let i = 0; i < snake.length; i++) {
+                    ctx.fillStyle = (i == 0) ? "#3fb950" : "#2ea043";
+                    ctx.fillRect(snake[i].x, snake[i].y, box, box);
+                }
+
+                ctx.fillStyle = "#ff7b72";
+                ctx.fillRect(food.x, food.y, box, box);
+
+                let snakeX = snake[0].x;
+                let snakeY = snake[0].y;
+
+                if (d == "LEFT") snakeX -= box;
+                if (d == "UP") snakeY -= box;
+                if (d == "RIGHT") snakeX += box;
+                if (d == "DOWN") snakeY += box;
+
+                if (snakeX == food.x && snakeY == food.y) {
+                    score += 10;
+                    scoreElement.innerText = score;
+                    food = {
+                        x: Math.floor(Math.random() * 19 + 1) * box,
+                        y: Math.floor(Math.random() * 19 + 1) * box
+                    };
+                } else {
+                    snake.pop();
+                }
+
+                let newHead = { x: snakeX, y: snakeY };
+
+                if (snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake)) {
+                    gameOver();
+                    return;
+                }
+
+                snake.unshift(newHead);
+            }, 100);
+
+            function collision(head, array) {
+                for (let i = 0; i < array.length; i++) {
+                    if (head.x == array[i].x && head.y == array[i].y) return true;
+                }
+                return false;
+            }
+        }
+
+        // --- GAME 2: SPACE DODGE ---
+        function startDodge() {
+            titleElement.innerText = "🚀 Space Dodge";
+            instructionsElement.innerText = "Use Left and Right Arrow Keys to dodge falling meteors!";
+
+            let player = { x: 180, y: 350, width: 40, height: 20, speed: 7 };
+            let meteors = [];
+            let keys = {};
+
+            document.onkeydown = (e) => {
+                if ([37, 38, 39, 40].includes(e.keyCode)) e.preventDefault();
+                keys[e.keyCode] = true;
+            };
+            document.onkeyup = (e) => keys[e.keyCode] = false;
+
+            gameLoop = setInterval(() => {
+                ctx.fillStyle = "#000000";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                if (keys[37] && player.x > 0) player.x -= player.speed;
+                if (keys[39] && player.x < canvas.width - player.width) player.x += player.speed;
+
+                ctx.fillStyle = "#58a6ff";
+                ctx.fillRect(player.x, player.y, player.width, player.height);
+
+                if (Math.random() < 0.08) {
+                    meteors.push({ x: Math.random() * (canvas.width - 20), y: 0, size: 20, speed: 4 + (score / 50) });
+                }
+
+                ctx.fillStyle = "#f0883e";
+                for (let i = 0; i < meteors.length; i++) {
+                    let m = meteors[i];
+                    m.y += m.speed;
+                    ctx.fillRect(m.x, m.y, m.size, m.size);
+
+                    if (player.x < m.x + m.size && player.x + player.width > m.x &&
+                        player.y < m.y + m.size && player.y + player.height > m.y) {
+                        gameOver();
+                        return;
+                    }
+
+                    if (m.y > canvas.height) {
+                        meteors.splice(i, 1);
+                        score += 1;
+                        scoreElement.innerText = score;
+                        i--;
+                    }
+                }
+            }, 30);
+        }
+    </script>
+</body>
+</html>

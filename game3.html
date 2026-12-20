@@ -1,0 +1,164 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const scoreElement = document.getElementById("score");
+const titleElement = document.getElementById("game-title");
+const instructionsElement = document.getElementById("game-instructions");
+const restartBtn = document.getElementById("restart-btn");
+
+let gameLoop;
+let currentGame = null;
+let score = 0;
+
+function loadGame(gameName) {
+    clearInterval(gameLoop);
+    currentGame = gameName;
+    score = 0;
+    scoreElement.innerText = score;
+    restartBtn.style.display = "none";
+
+    if (gameName === 'snake') {
+        startSnake();
+    } else if (gameName === 'dodge') {
+        startDodge();
+    }
+}
+
+function restartCurrentGame() {
+    if (currentGame) {
+        loadGame(currentGame);
+    }
+}
+
+function gameOver() {
+    clearInterval(gameLoop);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ff7b72";
+    ctx.font = "30px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
+    restartBtn.style.display = "inline-block";
+}
+
+// --- GAME 1: NEON SNAKE ---
+function startSnake() {
+    titleElement.innerText = "🐍 Neon Snake";
+    instructionsElement.innerText = "Use Arrow Keys to eat the red apples. Don't hit walls or yourself!";
+    
+    const box = 20;
+    let snake = [{ x: 9 * box, y: 10 * box }];
+    let food = {
+        x: Math.floor(Math.random() * 19 + 1) * box,
+        y: Math.floor(Math.random() * 19 + 1) * box
+    };
+    let d = "RIGHT";
+
+    document.onkeydown = function(event) {
+        if (event.keyCode == 37 && d != "RIGHT") d = "LEFT";
+        else if (event.keyCode == 38 && d != "DOWN") d = "UP";
+        else if (event.keyCode == 39 && d != "LEFT") d = "RIGHT";
+        else if (event.keyCode == 40 && d != "UP") d = "DOWN";
+    };
+
+    gameLoop = setInterval(() => {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < snake.length; i++) {
+            ctx.fillStyle = (i == 0) ? "#3fb950" : "#2ea043";
+            ctx.fillRect(snake[i].x, snake[i].y, box, box);
+        }
+
+        ctx.fillStyle = "#ff7b72";
+        ctx.fillRect(food.x, food.y, box, box);
+
+        let snakeX = snake[0].x;
+        let snakeY = snake[0].y;
+
+        if (d == "LEFT") snakeX -= box;
+        if (d == "UP") snakeY -= box;
+        if (d == "RIGHT") snakeX += box;
+        if (d == "DOWN") snakeY += box;
+
+        if (snakeX == food.x && snakeY == food.y) {
+            score += 10;
+            scoreElement.innerText = score;
+            food = {
+                x: Math.floor(Math.random() * 19 + 1) * box,
+                y: Math.floor(Math.random() * 19 + 1) * box
+            };
+        } else {
+            snake.pop();
+        }
+
+        let newHead = { x: snakeX, y: snakeY };
+
+        if (snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake)) {
+            gameOver();
+            return;
+        }
+
+        snake.unshift(newHead);
+    }, 100);
+
+    function collision(head, array) {
+        for (let i = 0; i < array.length; i++) {
+            if (head.x == array[i].x && head.y == array[i].y) return true;
+        }
+        return false;
+    }
+}
+
+// --- GAME 2: SPACE DODGE ---
+function startDodge() {
+    titleElement.innerText = "🚀 Space Dodge";
+    instructionsElement.innerText = "Use Left and Right Arrow Keys to dodge falling meteors!";
+
+    let player = { x: 180, y: 350, width: 40, height: 20, speed: 7 };
+    let meteors = [];
+    let keys = {};
+
+    document.onkeydown = (e) => keys[e.keyCode] = true;
+    document.onkeyup = (e) => keys[e.keyCode] = false;
+
+    gameLoop = setInterval(() => {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Move player
+        if (keys[37] && player.x > 0) player.x -= player.speed;
+        if (keys[39] && player.x < canvas.width - player.width) player.x += player.speed;
+
+        // Draw player
+        ctx.fillStyle = "#58a6ff";
+        ctx.fillRect(player.x, player.y, player.width, player.height);
+
+        // Spawn meteors
+        if (Math.random() < 0.08) {
+            meteors.push({ x: Math.random() * (canvas.width - 20), y: 0, size: 20, speed: 4 + (score / 50) });
+        }
+
+        // Update & draw meteors
+        ctx.fillStyle = "#f0883e";
+        for (let i = 0; i < meteors.length; i++) {
+            let m = meteors[i];
+            m.y += m.speed;
+            ctx.fillRect(m.x, m.y, m.size, m.size);
+
+            // Check collision
+            if (player.x < m.x + m.size && player.x + player.width > m.x &&
+                player.y < m.y + m.size && player.y + player.height > m.y) {
+                gameOver();
+                return;
+            }
+
+            // Score point when dodged
+            if (m.y > canvas.height) {
+                meteors.splice(i, 1);
+                score += 1;
+                scoreElement.innerText = score;
+                i--;
+            }
+        }
+    }, 30);
+}
